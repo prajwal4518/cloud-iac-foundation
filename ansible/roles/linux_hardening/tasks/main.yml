@@ -20,14 +20,14 @@
     validate: "/usr/sbin/sshd -t -f %s"
   notify: Reload sshd
 
-- name: Apply CIS-aligned kernel sysctl network hardening parameters
-  ansible.posix.sysctl:
-    name: "{{ item.key }}"
-    value: "{{ item.value }}"
-    sysctl_set: true
-    state: present
-    reload: true
-  loop: "{{ linux_hardening_sysctl_params | dict2items }}"
+- name: Deploy CIS-aligned kernel sysctl network hardening drop-in
+  ansible.builtin.template:
+    src: 99-hardening.sysctl.j2
+    dest: /etc/sysctl.d/99-hardening.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload sysctl
 
 - name: Ensure fail2ban service is enabled and running
   ansible.builtin.service:

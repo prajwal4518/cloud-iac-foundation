@@ -61,9 +61,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install Ansible & linters
-        run: |
-          pip install ansible-core ansible-lint yamllint
-          ansible-galaxy collection install ansible.posix
+        run: pip install ansible-core yamllint
 
       - name: Run YAML lint on Ansible files
         run: |

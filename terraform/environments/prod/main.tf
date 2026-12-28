@@ -32,7 +32,7 @@ module "aws_network" {
   public_subnet_cidrs     = ["10.40.1.0/24", "10.40.2.0/24", "10.40.3.0/24"]
   private_subnet_cidrs    = ["10.40.11.0/24", "10.40.12.0/24", "10.40.13.0/24"]
   single_nat_gateway      = false
-  flow_log_retention_days = 90
+  flow_log_retention_days = 365
   kms_key_arn             = var.flow_logs_kms_key_arn
   tags                    = var.common_tags
 }

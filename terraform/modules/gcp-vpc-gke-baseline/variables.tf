@@ -63,6 +63,12 @@ variable "deletion_protection" {
   default     = true
 }
 
+variable "gke_rbac_security_group" {
+  description = "Google Group email (gke-security-groups@domain) used for GKE RBAC federation."
+  type        = string
+  default     = "gke-security-groups@example.com"
+}
+
 variable "labels" {
   description = "Labels merged onto the GKE cluster."
   type        = map(string)

@@ -16,6 +16,24 @@ resource "google_compute_network" "this" {
   routing_mode            = "REGIONAL"
 }
 
+# Explicit baseline deny-all ingress firewall rule (lowest custom priority)
+resource "google_compute_firewall" "deny_all_ingress" {
+  project       = var.project_id
+  name          = "${var.name_prefix}-deny-all-ingress"
+  network       = google_compute_network.this.name
+  direction     = "INGRESS"
+  priority      = 65534
+  source_ranges = ["0.0.0.0/0"]
+
+  deny {
+    protocol = "all"
+  }
+
+  log_config {
+    metadata = "INCLUDE_ALL_METADATA"
+  }
+}
+
 resource "google_compute_subnetwork" "gke" {
   project                  = var.project_id
   name                     = "${var.name_prefix}-gke-subnet"
@@ -68,11 +86,12 @@ resource "google_compute_router_nat" "this" {
 }
 
 resource "google_container_cluster" "this" {
-  project             = var.project_id
-  name                = "${var.name_prefix}-gke"
-  location            = var.region
-  enable_autopilot    = true
-  deletion_protection = var.deletion_protection
+  project                     = var.project_id
+  name                        = "${var.name_prefix}-gke"
+  location                    = var.region
+  enable_autopilot            = true
+  enable_intranode_visibility = true
+  deletion_protection         = var.deletion_protection
 
   network    = google_compute_network.this.name
   subnetwork = google_compute_subnetwork.gke.name
@@ -80,6 +99,12 @@ resource "google_container_cluster" "this" {
   ip_allocation_policy {
     cluster_secondary_range_name  = "${var.name_prefix}-pods"
     services_secondary_range_name = "${var.name_prefix}-services"
+  }
+
+  master_auth {
+    client_certificate_config {
+      issue_client_certificate = false
+    }
   }
 
   private_cluster_config {
@@ -98,6 +123,14 @@ resource "google_container_cluster" "this" {
     }
   }
 
+  binary_authorization {
+    evaluation_mode = "PROJECT_SINGLETON_POLICY_ENFORCE"
+  }
+
+  authenticator_groups_config {
+    security_group = var.gke_rbac_security_group
+  }
+
   workload_identity_config {
     workload_pool = "${var.project_id}.svc.id.goog"
   }
@@ -106,5 +139,9 @@ resource "google_container_cluster" "this" {
     channel = var.environment == "prod" ? "STABLE" : "REGULAR"
   }
 
-  resource_labels = local.common_labels
+  resource_labels = {
+    environment = var.environment
+    managed_by  = "terraform"
+    module      = "gcp-vpc-gke-baseline"
+  }
 }

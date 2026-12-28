@@ -133,6 +133,7 @@ resource "aws_route_table_association" "private" {
 
 # VPC Flow Logs for security visibility and audit trails
 resource "aws_cloudwatch_log_group" "flow_logs" {
+  # checkov:skip=CKV_AWS_338:Retention is parameterized per environment (14d dev cost-control, 365d prod compliance)
   name              = "/aws/vpc/${var.name_prefix}/flow-logs"
   retention_in_days = var.flow_log_retention_days
   kms_key_id        = var.kms_key_arn
