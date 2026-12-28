@@ -1,0 +1,94 @@
+name: IaC Validation & Security Guardrails
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  terraform-checks:
+    name: Terraform Format & Validate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+
+      - name: Check Terraform formatting
+        run: terraform fmt -check -recursive -diff terraform/
+
+      - name: Validate modules and environments
+        run: |
+          for dir in terraform/modules/* terraform/environments/*; do
+            echo "::group::Validating $dir"
+            (cd "$dir" && terraform init -backend=false -input=false && terraform validate)
+            echo "::endgroup::"
+          done
+
+  security-scan:
+    name: Checkov IaC Security Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run Checkov static analysis
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: terraform/
+          framework: terraform
+          soft_fail: false
+          skip_check: CKV_AWS_144,CKV_GCP_25
+
+  ansible-lint:
+    name: Ansible Lint & Syntax Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Ansible & linters
+        run: |
+          pip install ansible-core ansible-lint yamllint
+          ansible-galaxy collection install ansible.posix
+
+      - name: Run YAML lint on Ansible files
+        run: |
+          yamllint -d '{extends: relaxed, rules: {line-length: {max: 140}}}' ansible/
+
+      - name: Run Ansible syntax check
+        working-directory: ansible
+        run: |
+          ansible-playbook -i inventory/dev/hosts.yml playbooks/site.yml --syntax-check
+          ansible-playbook -i inventory/prod/hosts.yml playbooks/rolling-patch.yml --syntax-check
+
+  guardrail-tests:
+    name: Repository Policy & Guardrail Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install pyyaml
+
+      - name: Run guardrail unit tests
+        run: python3 -m unittest discover -s tests -v

@@ -1,0 +1,10 @@
+# Copy to backend.tf and replace placeholders with your state bucket & lock table.
+terraform {
+  backend "s3" {
+    bucket         = "REPLACE_WITH_TFSTATE_BUCKET"
+    key            = "cloud-iac-foundation/dev/terraform.tfstate"
+    region         = "ap-south-1"
+    dynamodb_table = "REPLACE_WITH_TFSTATE_LOCK_TABLE"
+    encrypt        = true
+  }
+}

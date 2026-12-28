@@ -1,0 +1,54 @@
+---
+- name: Create dedicated system group for node_exporter
+  ansible.builtin.group:
+    name: "{{ node_exporter_group }}"
+    system: true
+    state: present
+
+- name: Create dedicated nologin system user for node_exporter
+  ansible.builtin.user:
+    name: "{{ node_exporter_user }}"
+    group: "{{ node_exporter_group }}"
+    shell: /usr/sbin/nologin
+    system: true
+    create_home: false
+    state: present
+
+- name: Check whether node_exporter binary is already installed
+  ansible.builtin.stat:
+    path: "{{ node_exporter_install_dir }}/node_exporter"
+  register: node_exporter_binary
+
+- name: Download and extract Prometheus node_exporter release archive
+  ansible.builtin.unarchive:
+    src: "https://github.com/prometheus/node_exporter/releases/download/v{{ node_exporter_version }}/node_exporter-{{ node_exporter_version }}.{{ node_exporter_arch }}.tar.gz"
+    dest: /tmp
+    remote_src: true
+  when: not node_exporter_binary.stat.exists
+
+- name: Install node_exporter binary with least-privilege permissions
+  ansible.builtin.copy:
+    src: "/tmp/node_exporter-{{ node_exporter_version }}.{{ node_exporter_arch }}/node_exporter"
+    dest: "{{ node_exporter_install_dir }}/node_exporter"
+    owner: "{{ node_exporter_user }}"
+    group: "{{ node_exporter_group }}"
+    mode: "0755"
+    remote_src: true
+  when: not node_exporter_binary.stat.exists
+  notify: Reload systemd and restart node_exporter
+
+- name: Deploy hardened systemd unit for node_exporter
+  ansible.builtin.template:
+    src: node_exporter.service.j2
+    dest: /etc/systemd/system/node_exporter.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd and restart node_exporter
+
+- name: Ensure node_exporter service is enabled and running
+  ansible.builtin.systemd:
+    name: node_exporter
+    daemon_reload: true
+    state: started
+    enabled: true

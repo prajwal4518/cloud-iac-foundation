@@ -1,0 +1,14 @@
+# Managed by Ansible (linux_hardening role) - do not edit manually
+Port {{ linux_hardening_ssh_port }}
+Protocol 2
+PermitRootLogin {{ linux_hardening_permit_root_login }}
+PasswordAuthentication {{ linux_hardening_password_authentication }}
+PubkeyAuthentication yes
+ChallengeResponseAuthentication no
+UsePAM yes
+X11Forwarding no
+MaxAuthTries {{ linux_hardening_max_auth_tries }}
+ClientAliveInterval 300
+ClientAliveCountMax 2
+AllowAgentForwarding no
+AllowTcpForwarding no

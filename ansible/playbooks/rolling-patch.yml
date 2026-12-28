@@ -1,0 +1,45 @@
+---
+- name: Zero-downtime rolling security patching for Linux fleets
+  hosts: app_servers
+  become: true
+  serial: "25%"
+  max_fail_percentage: 0
+  gather_facts: true
+
+  pre_tasks:
+    - name: Verify host SSH configuration is valid prior to patching
+      ansible.builtin.command: sshd -t
+      changed_when: false
+
+  tasks:
+    - name: Update apt package cache and apply security upgrades (Debian/Ubuntu)
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 1800
+        upgrade: safe
+        autoremove: true
+      when: ansible_os_family == "Debian"
+
+    - name: Check whether a kernel reboot is required
+      ansible.builtin.stat:
+        path: /var/run/reboot-required
+      register: reboot_required_file
+      when: ansible_os_family == "Debian"
+
+    - name: Reboot host cleanly when kernel patches require restart
+      ansible.builtin.reboot:
+        msg: "Rolling security patch reboot triggered by Ansible"
+        reboot_timeout: 300
+        test_command: uptime
+      when:
+        - ansible_os_family == "Debian"
+        - reboot_required_file.stat.exists
+
+  post_tasks:
+    - name: Verify node_exporter metrics endpoint responds locally after patch
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ node_exporter_port | default(9100) }}/metrics"
+        status_code: 200
+        timeout: 10
+      retries: 5
+      delay: 3

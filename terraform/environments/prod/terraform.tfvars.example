@@ -1,0 +1,14 @@
+aws_region     = "ap-south-1"
+gcp_project_id = "my-platform-prod-project"
+gcp_region     = "asia-south1"
+
+authorized_master_cidrs = [
+  {
+    cidr_block   = "203.0.113.10/32"
+    display_name = "corp-vpn-primary"
+  },
+  {
+    cidr_block   = "203.0.113.11/32"
+    display_name = "corp-vpn-secondary"
+  }
+]
