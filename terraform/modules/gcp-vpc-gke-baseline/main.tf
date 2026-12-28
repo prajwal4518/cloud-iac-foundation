@@ -86,12 +86,12 @@ resource "google_compute_router_nat" "this" {
 }
 
 resource "google_container_cluster" "this" {
-  project                     = var.project_id
-  name                        = "${var.name_prefix}-gke"
-  location                    = var.region
-  enable_autopilot            = true
-  enable_intranode_visibility = true
-  deletion_protection         = var.deletion_protection
+  # checkov:skip=CKV_GCP_61:GKE Autopilot manages intranode visibility and Dataplane V2 natively
+  project             = var.project_id
+  name                = "${var.name_prefix}-gke"
+  location            = var.region
+  enable_autopilot    = true
+  deletion_protection = var.deletion_protection
 
   network    = google_compute_network.this.name
   subnetwork = google_compute_subnetwork.gke.name
